@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>雲量・気温グラフ | Open-Meteo</title>
+  <meta name="description" content="Open-Meteoのデータを使って、指定した地点の雲量と気温を時間ごとにグラフ表示します。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --bg-accent: #eaf1f8;
+      --card: #ffffff;
+      --ink: #1f2d3d;
+      --muted: #6b7c8f;
+      --line: #d9e4ef;
+      --primary: #2f7fba;
+      --primary-dark: #1f6699;
+      --primary-soft: rgba(47, 127, 186, 0.12);
+      --cloud: #7fa6c7;
+      --cloud-fill: rgba(127, 166, 199, 0.22);
+      --temp: #d97a4a;
+      --good: #4a9b7f;
+      --warn: #d4a24a;
+      --bad: #8a98a8;
+      --radius: 14px;
+      --shadow: 0 8px 28px rgba(31, 45, 61, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans JP", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 900px 500px at 10% -10%, #dcecf8 0%, transparent 70%),
+        radial-gradient(ellipse 700px 400px at 90% 0%, #e6eff7 0%, transparent 70%),
+        var(--bg);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    header {
+      margin-bottom: 28px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .eyebrow .dot {
+      width: 8px;
+      height: 8px;
+      background: var(--primary);
+      border-radius: 50%;
+      display: inline-block;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1.25;
+      letter-spacing: 0.01em;
+    }
+    h1 .icon {
+      display: inline-block;
+      margin-right: 6px;
+      filter: grayscale(0.1);
+    }
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 720px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .controls {
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 20px;
+      align-items: flex-end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 160px;
+    }
+    .field.grow { flex: 1 1 220px; min-width: 200px; }
+    .field.small { flex: 0 0 130px; min-width: 120px; }
+    .field.medium { flex: 0 0 190px; min-width: 160px; }
+    label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #516274;
+      letter-spacing: 0.02em;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 11px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--ink);
+      background: #fbfdff;
+      border: 1px solid #cfdbe7;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      min-height: 44px;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    input::placeholder { color: #9aaabb; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex: 0 0 auto;
+    }
+    button {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 11px 22px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      min-height: 44px;
+      transition: background-color 0.15s, transform 0.02s, box-shadow 0.15s;
+      white-space: nowrap;
+    }
+    button:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(47, 127, 186, 0.25);
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-secondary {
+      background: #f3f7fb;
+      color: #35516a;
+      border: 1px solid #cfdbe7;
+    }
+    .btn-secondary:hover { background: #eaf1f7; }
+    .btn-secondary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-danger {
+      color: #a24b45;
+      border-color: #ead7d6;
+      background: #fcf7f7;
+    }
+    .btn-danger:hover { background: #f8eeee; }
+    .field-hint {
+      font-size: 11px;
+      color: #7a8a9a;
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+    .controls-divider {
+      width: 100%;
+      height: 1px;
+      background: #e7eef4;
+      margin: 2px 0;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+      padding: 0 4px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 24px;
+    }
+    .meta-row .place {
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .meta-row .sep { color: #c5d3df; }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status.error { color: #c0554d; font-weight: 500; }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid #d5e3ef;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stats.temp-stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(31,45,61,0.04);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-value .unit {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+    .stat-note {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #7a8a9a;
+      line-height: 1.5;
+    }
+    .stat-value.good { color: #3f8f72; }
+    .stat-value.mid { color: #b8892f; }
+    .stat-value.bad { color: #6f8296; }
+
+    .chart-card {
+      padding: 22px 22px 16px;
+      margin-bottom: 20px;
+    }
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px 16px;
+      margin-bottom: 16px;
+    }
+    .chart-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .chart-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .legend-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+      background: #f6f9fc;
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid #e6edf3;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      background: var(--cloud-fill);
+      border: 2px solid var(--cloud);
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .legend-swatch.temp {
+      background: transparent;
+      border: none;
+      height: 3px;
+      border-radius: 2px;
+      background-color: var(--temp);
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 420px;
+    }
+    .chart-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .table-card {
+      padding: 20px 22px;
+    }
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .table-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .table-hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #e6edf3;
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 520px;
+    }
+    th, td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid #edf2f6;
+    }
+    th {
+      background: #f7fafd;
+      color: #55687a;
+      font-weight: 700;
+      font-size: 12px;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+    tbody tr:hover { background: #f9fcff; }
+    tbody tr:last-child td { border-bottom: none; }
+    td.num {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .cloud-bar-cell {
+      min-width: 160px;
+    }
+    .cloud-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cloud-bar-track {
+      flex: 1;
+      height: 8px;
+      background: #e9eff5;
+      border-radius: 4px;
+      overflow: hidden;
+      min-width: 60px;
+    }
+    .cloud-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #9fc2dd, #6a9ec5);
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+    .cloud-bar-val {
+      font-variant-numeric: tabular-nums;
+      color: #4f6275;
+      min-width: 42px;
+      text-align: right;
+      font-size: 12px;
+    }
+    .temp-cell {
+      color: #b8643a;
+      font-weight: 700;
+    }
+    .day-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #eef4f9;
+      color: #5a7288;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .day-chip.today { background: #e6f2fb; color: #2f7fba; }
+
+    footer {
+      margin-top: 28px;
+      padding: 18px 4px 0;
+      font-size: 12px;
+      color: #7c8c9c;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px 20px;
+      border-top: 1px solid #dfe8f0;
+    }
+    footer a {
+      color: #4a7fa8;
+      text-decoration: none;
+    }
+    footer a:hover { text-decoration: underline; }
+
+    .empty-note {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .stats, .stats.temp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chart-wrap { height: 340px; }
+    }
+    @media (max-width: 640px) {
+      .page { padding: 22px 14px 36px; }
+      .controls { padding: 16px; }
+      .field, .field.grow, .field.small, .field.medium { flex: 1 1 100%; min-width: 0; }
+      .actions { width: 100%; }
+      .actions button { flex: 1; }
+      .stats, .stats.temp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .stat { padding: 14px; }
+      .stat-value { font-size: 22px; }
+      .chart-card { padding: 16px 14px 12px; }
+      .chart-wrap { height: 280px; }
+      .table-card { padding: 16px 14px; }
+      .meta-row .sep { display: none; }
+    }
+    @media (max-width: 420px) {
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat-value { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Open-Meteo Forecast</p>
+      <h1><span class="icon" aria-hidden="true">☁️</span>雲量・気温グラフ</h1>
+      <p class="lead">Open-Meteo の天気予報 API から雲量（cloud cover）と気温を取得し、時間ごとの推移をグラフで表示します。プリセットのほか、緯度・経度にラベルを付けて複数地点を登録できます。</p>
+    </header>
+
+    <section class="panel controls" aria-label="地点の設定">
+      <div class="field grow">
+        <label for="preset">地点プリセット</label>
+        <select id="preset">
+          <option value="35.6895,139.6917,東京">東京</option>
+          <option value="34.6937,135.5023,大阪">大阪</option>
+          <option value="43.0642,141.3469,札幌">札幌</option>
+          <option value="33.5904,130.4017,福岡">福岡</option>
+          <option value="26.2124,127.6809,那覇">那覇</option>
+          <option value="35.1815,136.9066,名古屋">名古屋</option>
+          <option value="38.2682,140.8694,仙台">仙台</option>
+          <option value="34.3853,132.4553,広島">広島</option>
+          <option value="custom">カスタム（緯度・経度を入力）</option>
+        </select>
+      </div>
+      <div class="field small">
+        <label for="lat">緯度</label>
+        <input type="number" id="lat" step="0.0001" min="-90" max="90" value="35.6895" placeholder="35.6895">
+      </div>
+      <div class="field small">
+        <label for="lon">経度</label>
+        <input type="number" id="lon" step="0.0001" min="-180" max="180" value="139.6917" placeholder="139.6917">
+      </div>
+      <div class="field small">
+        <label for="days">表示日数</label>
+        <select id="days">
+          <option value="1">1日</option>
+          <option value="3" selected>3日</option>
+          <option value="7">7日</option>
+          <option value="14">14日</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="fetchBtn">データを取得</button>
+      </div>
+
+      <div class="controls-divider"></div>
+
+      <div class="field grow">
+        <label for="labelInput">地点ラベル</label>
+        <input type="text" id="labelInput" maxlength="40" placeholder="例: 自宅、会社、実家">
+        <span class="field-hint">上の緯度・経度に名前を付けて登録できます</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-secondary" id="saveBtn">地点を登録 / 更新</button>
+      </div>
+
+      <div class="controls-divider"></div>
+
+      <div class="field medium">
+        <label for="savedList">登録した地点</label>
+        <select id="savedList" size="1">
+          <option value="">登録なし</option>
+        </select>
+        <span class="field-hint" id="savedCount">0件登録</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-secondary" id="loadBtn">呼び出す</button>
+        <button type="button" class="btn-danger" id="deleteBtn">削除</button>
+      </div>
+    </section>
+
+    <div class="meta-row" id="metaRow" aria-live="polite">
+      <span class="status" id="statusText">地点を選んで「データを取得」を押してください。</span>
+    </div>
+
+    <section class="stats" aria-label="概要">
+      <div class="stat">
+        <span class="stat-label">現在の雲量</span>
+        <div class="stat-value" id="statNow">--<span class="unit">%</span></div>
+        <div class="stat-note" id="statNowNote">直近の時刻</div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">雲量の期間平均</span>
+        <div class="stat-value" id="statAvg">--<span class="unit">%</span></div>
+        <div class="stat-note">表示期間の平均</div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">雲量 最大 / 最小</span>
+        <div class="stat-value" id="statMaxMin">--<span class="unit">%</span></div>
+        <div class="stat-note" id="statMaxMinNote">期間内の範囲</div>
+      </div>
+    </section>
+
+    <section class="stats temp-stats" aria-label="気温の概要">
+      <div class="stat">
+        <span class="stat-label">現在の気温</span>
+        <div class="stat-value" id="statTempNow">--<span class="unit">°C</span></div>
+        <div class="stat-note" id="statTempNowNote">直近の時刻</div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">気温の期間平均</span>
+        <div class="stat-value" id="statTempAvg">--<span class="unit">°C</span></div>
+        <div class="stat-note">表示期間の平均</div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">気温 最高 / 最低</span>
+        <div class="stat-value" id="statTempRange">--<span class="unit">°C</span></div>
+        <div class="stat-note" id="statTempRangeNote">期間内の範囲</div>
+      </div>
+    </section>
+
+    <section class="panel chart-card" aria-label="雲量グラフ">
+      <div class="chart-header">
+        <div>
+          <h2 class="chart-title">時間ごとの雲量・気温推移</h2>
+          <p class="chart-sub" id="chartSub">左軸: 雲量（0〜100%）、右軸: 気温（°C）</p>
+        </div>
+        <div class="legend-note">
+          <span class="legend-item"><span class="legend-swatch" aria-hidden="true"></span>雲量 (%)</span>
+          <span class="legend-item"><span class="legend-swatch temp" aria-hidden="true"></span>気温 (°C)</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="cloudChart" aria-label="雲量と気温の折れ線グラフ" role="img"></canvas>
+      </div>
+    </section>
+
+    <section class="panel table-card" aria-label="時間ごとのデータ">
+      <div class="table-header">
+        <h2 class="table-title">時間ごとのデータ</h2>
+        <span class="table-hint" id="tableHint">取得後に表示されます</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日時</th>
+              <th>雲量</th>
+              <th>気温</th>
+              <th>目安</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="4" class="empty-note">データがまだありません。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div>データ提供: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>（<a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Forecast API</a>） / グラフ描画: <a href="https://www.chartjs.org/" target="_blank" rel="noopener noreferrer">Chart.js</a></div>
+      <div id="updatedAt">最終更新: --</div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const presetEl = document.getElementById('preset');
+      const latEl = document.getElementById('lat');
+      const lonEl = document.getElementById('lon');
+      const daysEl = document.getElementById('days');
+      const fetchBtn = document.getElementById('fetchBtn');
+      const labelInput = document.getElementById('labelInput');
+      const saveBtn = document.getElementById('saveBtn');
+      const savedList = document.getElementById('savedList');
+      const savedCount = document.getElementById('savedCount');
+      const loadBtn = document.getElementById('loadBtn');
+      const deleteBtn = document.getElementById('deleteBtn');
+      const statusText = document.getElementById('statusText');
+      const chartSub = document.getElementById('chartSub');
+      const tableBody = document.getElementById('tableBody');
+      const tableHint = document.getElementById('tableHint');
+      const updatedAtEl = document.getElementById('updatedAt');
+
+      const statNow = document.getElementById('statNow');
+      const statAvg = document.getElementById('statAvg');
+      const statMaxMin = document.getElementById('statMaxMin');
+      const statMaxMinNote = document.getElementById('statMaxMinNote');
+      const statNowNote = document.getElementById('statNowNote');
+
+      const statTempNow = document.getElementById('statTempNow');
+      const statTempNowNote = document.getElementById('statTempNowNote');
+      const statTempAvg = document.getElementById('statTempAvg');
+      const statTempRange = document.getElementById('statTempRange');
+      const statTempRangeNote = document.getElementById('statTempRangeNote');
+
+      let chart = null;
+      let lastPlaceLabel = '東京';
+      let savedPlaces = [];
+
+      const STORAGE_KEY = 'cloud-cover-settings-v1';
+      const PLACES_KEY = 'cloud-cover-places-v1';
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function coordKey(lat, lon) {
+        return Number(lat).toFixed(4) + ',' + Number(lon).toFixed(4);
+      }
+
+      function normalizePlaces(arr) {
+        if (!Array.isArray(arr)) return [];
+        const out = [];
+        const seen = new Set();
+        for (const item of arr) {
+          if (!item || typeof item !== 'object') continue;
+          const lat = Number(item.lat);
+          const lon = Number(item.lon);
+          const label = typeof item.label === 'string' ? item.label.trim() : '';
+          if (!isFinite(lat) || lat < -90 || lat > 90) continue;
+          if (!isFinite(lon) || lon < -180 || lon > 180) continue;
+          if (!label) continue;
+          const key = coordKey(lat, lon);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ label: label, lat: lat, lon: lon });
+        }
+        return out;
+      }
+
+      function savePlaces() {
+        try {
+          localStorage.setItem(PLACES_KEY, JSON.stringify(savedPlaces));
+        } catch (_) {
+          // localStorage unavailable; ignore
+        }
+      }
+
+      function loadPlaces() {
+        try {
+          const raw = localStorage.getItem(PLACES_KEY);
+          if (!raw) return;
+          savedPlaces = normalizePlaces(JSON.parse(raw));
+        } catch (_) {
+          savedPlaces = [];
+        }
+      }
+
+      function applyPlace(place, labelOverride) {
+        latEl.value = place.lat;
+        lonEl.value = place.lon;
+        presetEl.value = 'custom';
+        lastPlaceLabel = labelOverride || place.label;
+        labelInput.value = place.label;
+        saveSettings();
+        syncSavedListSelection();
+      }
+
+      function syncSavedListSelection() {
+        const lat = parseFloat(latEl.value);
+        const lon = parseFloat(lonEl.value);
+        if (isNaN(lat) || isNaN(lon)) {
+          savedList.value = '';
+          return;
+        }
+        const key = coordKey(lat, lon);
+        const entry = savedPlaces.find(p => coordKey(p.lat, p.lon) === key);
+        savedList.value = entry ? coordKey(entry.lat, entry.lon) : '';
+        labelInput.value = entry ? entry.label : '';
+      }
+
+      function renderSavedList() {
+        savedCount.textContent = savedPlaces.length + '件登録';
+        const selected = savedList.value;
+        if (!savedPlaces.length) {
+          savedList.innerHTML = '<option value="">登録なし</option>';
+          loadBtn.disabled = true;
+          deleteBtn.disabled = true;
+          return;
+        }
+        const html = savedPlaces.map(function (p) {
+          const key = coordKey(p.lat, p.lon);
+          return '<option value="' + key + '">' + escapeHtml(p.label) + ' (' + key + ')</option>';
+        }).join('');
+        savedList.innerHTML = html;
+        if (selected && savedPlaces.some(p => coordKey(p.lat, p.lon) === selected)) {
+          savedList.value = selected;
+        }
+        loadBtn.disabled = false;
+        deleteBtn.disabled = false;
+        syncSavedListSelection();
+      }
+
+      function saveSettings() {
+        try {
+          const data = {
+            preset: presetEl.value,
+            lat: latEl.value,
+            lon: lonEl.value,
+            days: daysEl.value,
+            placeLabel: lastPlaceLabel
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (_) {
+          // localStorage unavailable; ignore
+        }
+      }
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const data = JSON.parse(raw);
+          if (!data || typeof data !== 'object') return false;
+
+          if (data.lat !== undefined && data.lat !== null && data.lat !== '') latEl.value = data.lat;
+          if (data.lon !== undefined && data.lon !== null && data.lon !== '') lonEl.value = data.lon;
+          if (data.days !== undefined && data.days !== null && data.days !== '') {
+            const daysStr = String(data.days);
+            const exists = Array.from(daysEl.options).some(o => o.value === daysStr);
+            if (exists) daysEl.value = daysStr;
+          }
+          if (typeof data.placeLabel === 'string' && data.placeLabel) {
+            lastPlaceLabel = data.placeLabel;
+          }
+
+          if (typeof data.preset === 'string' && data.preset) {
+            const exists = Array.from(presetEl.options).some(o => o.value === data.preset);
+            presetEl.value = exists ? data.preset : 'custom';
+          }
+
+          // If a known preset is selected, keep its label in sync
+          if (presetEl.value !== 'custom') {
+            const parts = presetEl.value.split(',');
+            lastPlaceLabel = parts[2] || lastPlaceLabel;
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function getPresetLabel(v) {
+        if (v === 'custom') return '指定地点';
+        const parts = v.split(',');
+        return parts[2] || '選択地点';
+      }
+
+      // Preset selection sync
+      presetEl.addEventListener('change', function () {
+        const v = presetEl.value;
+        if (v === 'custom') {
+          lastPlaceLabel = '指定地点';
+        } else {
+          const parts = v.split(',');
+          latEl.value = parts[0];
+          lonEl.value = parts[1];
+          lastPlaceLabel = getPresetLabel(v);
+        }
+        saveSettings();
+        syncSavedListSelection();
+      });
+
+      // If user edits lat/lon manually, switch preset to custom
+      function markCustom() {
+        const v = presetEl.value;
+        if (v === 'custom') {
+          lastPlaceLabel = '指定地点';
+          return;
+        }
+        const parts = v.split(',');
+        if (String(latEl.value) !== parts[0] || String(lonEl.value) !== parts[1]) {
+          presetEl.value = 'custom';
+          lastPlaceLabel = '指定地点';
+        }
+      }
+      latEl.addEventListener('input', function () {
+        markCustom();
+        saveSettings();
+        syncSavedListSelection();
+      });
+      lonEl.addEventListener('input', function () {
+        markCustom();
+        saveSettings();
+        syncSavedListSelection();
+      });
+      daysEl.addEventListener('change', saveSettings);
+
+      // Register / update a labeled location
+      saveBtn.addEventListener('click', function () {
+        const lat = parseFloat(latEl.value);
+        const lon = parseFloat(lonEl.value);
+        const label = labelInput.value.trim();
+        if (isNaN(lat) || lat < -90 || lat > 90) {
+          setStatus('緯度は -90 〜 90 の範囲で入力してください。', 'error');
+          latEl.focus();
+          return;
+        }
+        if (isNaN(lon) || lon < -180 || lon > 180) {
+          setStatus('経度は -180 〜 180 の範囲で入力してください。', 'error');
+          lonEl.focus();
+          return;
+        }
+        if (!label) {
+          setStatus('地点ラベルを入力してください。', 'error');
+          labelInput.focus();
+          return;
+        }
+
+        const key = coordKey(lat, lon);
+        const existing = savedPlaces.find(p => coordKey(p.lat, p.lon) === key);
+        if (existing) {
+          existing.label = label;
+          setStatus('「' + label + '」を更新しました。', 'ok');
+        } else {
+          savedPlaces.push({ label: label, lat: lat, lon: lon });
+          setStatus('「' + label + '」を登録しました。', 'ok');
+        }
+        savePlaces();
+        lastPlaceLabel = label;
+        saveSettings();
+        renderSavedList();
+        savedList.value = key;
+      });
+
+      // Load selected registered location
+      loadBtn.addEventListener('click', function () {
+        const key = savedList.value;
+        if (!key) return;
+        const entry = savedPlaces.find(p => coordKey(p.lat, p.lon) === key);
+        if (!entry) return;
+        applyPlace(entry);
+        fetchCloudData();
+      });
+
+      // Double-click on a saved entry also loads it
+      savedList.addEventListener('dblclick', function () {
+        loadBtn.click();
+      });
+
+      // Delete selected registered location
+      deleteBtn.addEventListener('click', function () {
+        const key = savedList.value;
+        if (!key) return;
+        const entry = savedPlaces.find(p => coordKey(p.lat, p.lon) === key);
+        if (!entry) return;
+        savedPlaces = savedPlaces.filter(p => coordKey(p.lat, p.lon) !== key);
+        savePlaces();
+        renderSavedList();
+        setStatus('「' + entry.label + '」を削除しました。', 'ok');
+      });
+
+      function setStatus(message, type) {
+        statusText.className = 'status' + (type === 'error' ? ' error' : '');
+        statusText.textContent = message;
+      }
+
+      function setLoading(loading) {
+        fetchBtn.disabled = loading;
+        if (loading) {
+          statusText.className = 'status';
+          statusText.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Open-Meteo からデータを取得中...</span>';
+        }
+      }
+
+      function fmtDateTime(iso) {
+        // iso like "2026-12-23T15:00"
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const mm = d.getMonth() + 1;
+        const dd = d.getDate();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+        const dow = dayNames[d.getDay()];
+        return mm + '/' + dd + '(' + dow + ') ' + hh + ':00';
+      }
+
+      function fmtShort(iso) {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const mm = d.getMonth() + 1;
+        const dd = d.getDate();
+        const hh = String(d.getHours()).padStart(2, '0');
+        return mm + '/' + dd + ' ' + hh + ':00';
+      }
+
+      function fmtDayLabel(iso) {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        const mm = d.getMonth() + 1;
+        const dd = d.getDate();
+        const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+        return mm + '/' + dd + '(' + dayNames[d.getDay()] + ')';
+      }
+
+      function fmtAxisLabel(iso, index) {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const hh = d.getHours();
+        const mm = d.getMonth() + 1;
+        const dd = d.getDate();
+        // Show date at midnight or first point, otherwise hour
+        if (hh === 0 || index === 0) {
+          return mm + '/' + dd;
+        }
+        return String(hh).padStart(2, '0') + ':00';
+      }
+
+      function cloudLevel(value) {
+        if (value == null || isNaN(value)) return { label: '--', cls: '' };
+        if (value < 20) return { label: '快晴', cls: 'good' };
+        if (value < 40) return { label: '晴れ', cls: 'good' };
+        if (value < 60) return { label: 'やや曇り', cls: 'mid' };
+        if (value < 85) return { label: '曇り', cls: 'bad' };
+        return { label: 'ほぼ曇天', cls: 'bad' };
+      }
+
+      function isSameLocalDay(a, b) {
+        return a.getFullYear() === b.getFullYear() &&
+               a.getMonth() === b.getMonth() &&
+               a.getDate() === b.getDate();
+      }
+
+      function buildChart(labels, values, temps) {
+        const ctx = document.getElementById('cloudChart').getContext('2d');
+
+        // Build gradient
+        const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(127, 166, 199, 0.45)');
+        gradient.addColorStop(1, 'rgba(127, 166, 199, 0.02)');
+
+        const data = {
+          labels: labels,
+          datasets: [
+            {
+              label: '雲量 (%)',
+              data: values,
+              borderColor: '#5f97bf',
+              backgroundColor: gradient,
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              pointHitRadius: 10,
+              pointBackgroundColor: '#4f8fba',
+              fill: true,
+              tension: 0.35,
+              spanGaps: true,
+              yAxisID: 'y'
+            },
+            {
+              label: '気温 (°C)',
+              data: temps,
+              borderColor: '#d97a4a',
+              backgroundColor: 'rgba(217, 122, 74, 0.08)',
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              pointHitRadius: 10,
+              pointBackgroundColor: '#d97a4a',
+              fill: false,
+              tension: 0.35,
+              spanGaps: true,
+              yAxisID: 'y1'
+            }
+          ]
+        };
+
+        // vertical lines at day boundaries
+        const dayBoundaryPlugin = {
+          id: 'dayBoundary',
+          afterDraw: function (chartInstance) {
+            const scales = chartInstance.scales;
+            const xScale = scales.x;
+            const yScale = scales.y;
+            if (!xScale || !yScale) return;
+            const ctx2 = chartInstance.ctx;
+            const lbls = chartInstance.data.labels || [];
+            let lastDay = null;
+            ctx2.save();
+            ctx2.strokeStyle = 'rgba(120, 150, 175, 0.25)';
+            ctx2.lineWidth = 1;
+            ctx2.setLineDash([4, 4]);
+            for (let i = 0; i < lbls.length; i++) {
+              const d = new Date(lbls[i]);
+              if (isNaN(d.getTime())) continue;
+              const dayKey = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+              if (lastDay !== null && dayKey !== lastDay) {
+                const x = xScale.getPixelForValue(i);
+                ctx2.beginPath();
+                ctx2.moveTo(x, yScale.top);
+                ctx2.lineTo(x, yScale.bottom);
+                ctx2.stroke();
+
+                // day label
+                ctx2.setLineDash([]);
+                ctx2.fillStyle = '#7a8ea2';
+                ctx2.font = '11px "Noto Sans JP", sans-serif';
+                ctx2.textAlign = 'left';
+                ctx2.fillText(fmtDayLabel(lbls[i]), x + 6, yScale.top + 14);
+                ctx2.setLineDash([4, 4]);
+              }
+              lastDay = dayKey;
+            }
+            // label the first day too
+            if (lbls.length > 0) {
+              const d0 = new Date(lbls[0]);
+              if (!isNaN(d0.getTime())) {
+                ctx2.setLineDash([]);
+                ctx2.fillStyle = '#7a8ea2';
+                ctx2.font = '11px "Noto Sans JP", sans-serif';
+                ctx2.textAlign = 'left';
+                const firstX = xScale.getPixelForValue(0);
+                ctx2.fillText(fmtDayLabel(lbls[0]), firstX + 4, yScale.top + 14);
+              }
+            }
+            ctx2.restore();
+          }
+        };
+
+        const config = {
+          type: 'line',
+          data: data,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(31, 45, 61, 0.92)',
+                padding: 10,
+                displayColors: true,
+                callbacks: {
+                  title: function (items) {
+                    if (!items.length) return '';
+                    return fmtDateTime(labels[items[0].dataIndex]);
+                  },
+                  label: function (item) {
+                    const v = item.parsed.y;
+                    if (v === null || v === undefined) return item.dataset.label + ': --';
+                    if (item.dataset.yAxisID === 'y1') {
+                      return '気温: ' + v.toFixed(1) + '°C';
+                    }
+                    const level = cloudLevel(v);
+                    return '雲量: ' + v + '%（' + level.label + '）';
+                  },
+                  labelColor: function (item) {
+                    return {
+                      borderColor: item.dataset.borderColor,
+                      backgroundColor: item.dataset.borderColor
+                    };
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: {
+                  color: 'rgba(140, 165, 185, 0.12)',
+                  drawOnChartArea: true
+                },
+                ticks: {
+                  color: '#6f8295',
+                  font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                  maxRotation: 0,
+                  autoSkip: true,
+                  maxTicksLimit: 12,
+                  callback: function (value, index) {
+                    return fmtAxisLabel(labels[index], index);
+                  }
+                },
+                border: { color: '#d7e4ef' }
+              },
+              y: {
+                type: 'linear',
+                position: 'left',
+                min: 0,
+                max: 100,
+                ticks: {
+                  stepSize: 20,
+                  color: '#5f97bf',
+                  font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                  callback: function (v) { return v + '%'; }
+                },
+                grid: {
+                  color: 'rgba(140, 165, 185, 0.16)'
+                },
+                border: { color: '#c5d9e8' }
+              },
+              y1: {
+                type: 'linear',
+                position: 'right',
+                ticks: {
+                  color: '#c97245',
+                  font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                  callback: function (v) { return v + '°C'; }
+                },
+                grid: {
+                  drawOnChartArea: false
+                },
+                border: { color: '#edd3c4' }
+              }
+            }
+          },
+          plugins: [dayBoundaryPlugin]
+        };
+
+        if (chart) {
+          chart.destroy();
+        }
+        chart = new Chart(ctx, config);
+      }
+
+      function renderStats(times, values, temps) {
+        if (!values.length) {
+          statNow.innerHTML = '--<span class="unit">%</span>';
+          statAvg.innerHTML = '--<span class="unit">%</span>';
+          statMaxMin.innerHTML = '--<span class="unit">%</span>';
+          statNowNote.textContent = '直近の時刻';
+          statMaxMinNote.textContent = '期間内の範囲';
+          statTempNow.innerHTML = '--<span class="unit">°C</span>';
+          statTempAvg.innerHTML = '--<span class="unit">°C</span>';
+          statTempRange.innerHTML = '--<span class="unit">°C</span>';
+          statTempNowNote.textContent = '直近の時刻';
+          statTempRangeNote.textContent = '期間内の範囲';
+          return;
+        }
+
+        function summarize(arr) {
+          const valid = arr.filter(v => v !== null && v !== undefined && !isNaN(v));
+          if (!valid.length) return null;
+          let max = -Infinity, min = Infinity, maxIdx = -1, minIdx = -1, sum = 0;
+          for (let i = 0; i < arr.length; i++) {
+            const v = arr[i];
+            if (v === null || v === undefined || isNaN(v)) continue;
+            sum += v;
+            if (v > max) { max = v; maxIdx = i; }
+            if (v < min) { min = v; minIdx = i; }
+          }
+          return { avg: sum / valid.length, max: max, min: min, maxIdx: maxIdx, minIdx: minIdx };
+        }
+
+        // "Now": pick the nearest hour to current local time within range, else first
+        const now = new Date();
+        let nowIndex = 0;
+        let minDiff = Infinity;
+        for (let i = 0; i < times.length; i++) {
+          const t = new Date(times[i]);
+          const diff = Math.abs(t.getTime() - now.getTime());
+          if (diff < minDiff) { minDiff = diff; nowIndex = i; }
+        }
+        // If the closest is more than 3 hours away, just show the first future-ish or first
+        if (minDiff > 3 * 60 * 60 * 1000) {
+          // try to find first >= now
+          const idx = times.findIndex(t => new Date(t).getTime() >= now.getTime());
+          nowIndex = idx >= 0 ? idx : 0;
+        }
+
+        const nowVal = values[nowIndex];
+        const nowTemp = temps[nowIndex];
+        const sCloud = summarize(values);
+        const sTemp = summarize(temps);
+        const timeStr = fmtDateTime(times[nowIndex]) + ' 時点';
+
+        function setStat(el, val) {
+          const level = cloudLevel(val);
+          el.className = 'stat-value ' + level.cls;
+          el.innerHTML = (val === null || val === undefined || isNaN(val))
+            ? '--<span class="unit">%</span>'
+            : Math.round(val) + '<span class="unit">%</span>';
+        }
+        function setTempStat(el, val) {
+          el.className = 'stat-value';
+          el.innerHTML = (val === null || val === undefined || isNaN(val))
+            ? '--<span class="unit">°C</span>'
+            : val.toFixed(1) + '<span class="unit">°C</span>';
+        }
+
+        setStat(statNow, nowVal);
+        statNowNote.textContent = timeStr;
+
+        if (sCloud) {
+          statAvg.className = 'stat-value ' + cloudLevel(sCloud.avg).cls;
+          statAvg.innerHTML = sCloud.avg.toFixed(1) + '<span class="unit">%</span>';
+          statMaxMin.className = 'stat-value';
+          statMaxMin.innerHTML = Math.round(sCloud.max) + '<span class="unit">/</span>' + Math.round(sCloud.min) + '<span class="unit">%</span>';
+          statMaxMinNote.textContent = '最大 ' + fmtDateTime(times[sCloud.maxIdx]) + ' / 最小 ' + fmtDateTime(times[sCloud.minIdx]);
+        } else {
+          statAvg.innerHTML = '--<span class="unit">%</span>';
+          statMaxMin.innerHTML = '--<span class="unit">%</span>';
+          statMaxMinNote.textContent = '期間内の範囲';
+        }
+
+        setTempStat(statTempNow, nowTemp);
+        statTempNowNote.textContent = timeStr;
+        if (sTemp) {
+          setTempStat(statTempAvg, sTemp.avg);
+          statTempRange.innerHTML = sTemp.max.toFixed(1) + '<span class="unit">/</span>' + sTemp.min.toFixed(1) + '<span class="unit">°C</span>';
+          statTempRangeNote.textContent = '最高 ' + fmtDateTime(times[sTemp.maxIdx]) + ' / 最低 ' + fmtDateTime(times[sTemp.minIdx]);
+        } else {
+          statTempAvg.innerHTML = '--<span class="unit">°C</span>';
+          statTempRange.innerHTML = '--<span class="unit">°C</span>';
+          statTempRangeNote.textContent = '期間内の範囲';
+        }
+      }
+
+      function renderTable(times, values, temps) {
+        if (!times.length) {
+          tableBody.innerHTML = '<tr><td colspan="4" class="empty-note">データがありません。</td></tr>';
+          tableHint.textContent = '0件';
+          return;
+        }
+
+        const today = new Date();
+        let html = '';
+        let lastDayKey = '';
+        for (let i = 0; i < times.length; i++) {
+          const iso = times[i];
+          const v = values[i];
+          const t = temps[i];
+          const d = new Date(iso);
+          const dayKey = isNaN(d.getTime()) ? iso : (d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate());
+          const showDayChip = dayKey !== lastDayKey;
+          lastDayKey = dayKey;
+
+          const isToday = !isNaN(d.getTime()) && isSameLocalDay(d, today);
+          const dayChip = showDayChip
+            ? '<span class="day-chip ' + (isToday ? 'today' : '') + '">' + escapeHtml(fmtDayLabel(iso)) + '</span>'
+            : '';
+          const timeStr = isNaN(d.getTime()) ? iso : (String(d.getHours()).padStart(2, '0') + ':00');
+          const level = cloudLevel(v);
+          const safeVal = (v === null || isNaN(v)) ? 0 : v;
+          const displayVal = (v === null || isNaN(v)) ? '--' : v;
+
+          html += '<tr>' +
+            '<td>' + dayChip + '<span class="num">' + escapeHtml(timeStr) + '</span></td>' +
+            '<td class="cloud-bar-cell"><div class="cloud-bar">' +
+              '<div class="cloud-bar-track"><div class="cloud-bar-fill" style="width:' + safeVal + '%"></div></div>' +
+              '<span class="cloud-bar-val">' + escapeHtml(String(displayVal)) + '%</span>' +
+            '</div></td>' +
+            '<td class="num ' + ((t === null || t === undefined || isNaN(t)) ? '' : 'temp-cell') + '">' +
+              ((t === null || t === undefined || isNaN(t)) ? '--' : Number(t).toFixed(1)) + '°C' +
+            '</td>' +
+            '<td>' + escapeHtml(level.label) + '</td>' +
+          '</tr>';
+        }
+        tableBody.innerHTML = html;
+        tableHint.textContent = times.length + '件（1時間ごと）';
+      }
+
+      async function fetchCloudData() {
+        const lat = parseFloat(latEl.value);
+        const lon = parseFloat(lonEl.value);
+        const days = parseInt(daysEl.value, 10) || 3;
+
+        if (isNaN(lat) || lat < -90 || lat > 90) {
+          setStatus('緯度は -90 〜 90 の範囲で入力してください。', 'error');
+          latEl.focus();
+          return;
+        }
+        if (isNaN(lon) || lon < -180 || lon > 180) {
+          setStatus('経度は -180 〜 180 の範囲で入力してください。', 'error');
+          lonEl.focus();
+          return;
+        }
+
+        const key = coordKey(lat, lon);
+        const matched = savedPlaces.find(p => coordKey(p.lat, p.lon) === key);
+        const placeLabel = matched ? matched.label : getPresetLabel(presetEl.value);
+        lastPlaceLabel = placeLabel;
+        saveSettings();
+
+        const url = 'https://api.open-meteo.com/v1/forecast'
+          + '?latitude=' + encodeURIComponent(lat)
+          + '&longitude=' + encodeURIComponent(lon)
+          + '&hourly=cloud_cover,temperature_2m'
+          + '&timezone=auto'
+          + '&forecast_days=' + encodeURIComponent(days);
+
+        setLoading(true);
+        try {
+          const res = await fetch(url);
+          if (!res.ok) {
+            let detail = '';
+            try {
+              const errJson = await res.json();
+              if (errJson && errJson.reason) detail = '（' + errJson.reason + '）';
+            } catch (_) { /* ignore */ }
+            throw new Error('APIリクエストに失敗しました (HTTP ' + res.status + ')' + detail);
+          }
+          const data = await res.json();
+
+          if (!data.hourly || !Array.isArray(data.hourly.time) || !Array.isArray(data.hourly.cloud_cover)) {
+            throw new Error('APIレスポンスの形式が想定と異なります。');
+          }
+
+          const times = data.hourly.time;
+          const values = data.hourly.cloud_cover.map(v => (v === null || v === undefined) ? null : Number(v));
+          const rawTemps = Array.isArray(data.hourly.temperature_2m) ? data.hourly.temperature_2m : [];
+          const temps = times.map((_, i) => {
+            const v = rawTemps[i];
+            return (v === null || v === undefined) ? null : Number(v);
+          });
+
+          buildChart(times, values, temps);
+          renderStats(times, values, temps);
+          renderTable(times, values, temps);
+
+          const tz = data.timezone || 'local';
+          const tempUnit = (data.hourly_units && data.hourly_units.temperature_2m) || '°C';
+          const placeText = lastPlaceLabel + '（緯度 ' + Number(data.latitude).toFixed(4) + ', 経度 ' + Number(data.longitude).toFixed(4) + '）';
+          chartSub.textContent = placeText + ' の雲量・気温推移（タイムゾーン: ' + tz + ' / 気温: ' + tempUnit + '）';
+          setStatus(placeText + ' / ' + days + '日分を表示中', 'ok');
+
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mi = String(now.getMinutes()).padStart(2, '0');
+          updatedAtEl.textContent = '最終更新: ' + (now.getMonth() + 1) + '/' + now.getDate() + ' ' + hh + ':' + mi;
+        } catch (err) {
+          console.error(err);
+          const msg = (err && err.message) ? err.message : '不明なエラーが発生しました。';
+          setStatus('取得に失敗しました: ' + msg, 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      fetchBtn.addEventListener('click', fetchCloudData);
+
+      // Allow Enter key in inputs to trigger fetch
+      [latEl, lonEl].forEach(function (el) {
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); fetchCloudData(); }
+        });
+      });
+
+      // Initial load (restore saved places & settings first)
+      loadPlaces();
+      loadSettings();
+      renderSavedList();
+      fetchCloudData();
+    })();
+  </script>
+</body>
+</html>
