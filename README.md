@@ -1,6 +1,6 @@
-# 雲量・気温グラフ
+# 雲量・気温・降水量グラフ
 
-Open-Meteo の天気予報 API から雲量（cloud cover）と気温（2m）を取得し、指定した地点の推移をグラフ表示するシンプルなWebページです。
+Open-Meteo の天気予報 API から雲量（cloud cover）・気温（2m）・降水量（precipitation）を取得し、指定した地点の推移をグラフ表示するシンプルなWebページです。
 
 公開ウェブサイト: https://tomok14.github.io/unryo/
 
@@ -8,13 +8,13 @@ Open-Meteo の天気予報 API から雲量（cloud cover）と気温（2m）を
 
 ## 特徴
 
-- **雲量と気温を同時表示**: Chart.js による折れ線グラフ（左軸: 雲量%、右軸: 気温°C）
+- **雲量・気温・降水量を同時表示**: Chart.js による複合グラフ（折れ線: 雲量%・気温°C、棒: 降水量mm）
 - **地点の指定**: プリセット（東京・大阪・札幌など）または緯度・経度の手入力
 - **地点ラベルの登録**: 緯度・経度に名前を付けて複数地点を保存・呼び出し・削除
 - **設定の記憶**: 最後に選んだ地点/緯度経度/表示日数をブラウザに保存して次回復元
 - **表示日数の切り替え**: 1 / 3 / 7 / 14 日
-- **サマリー表示**: 現在の雲量・気温、期間平均、最大/最小（最高/最低）と時刻
-- **時間ごとの一覧表**: 雲量バー・気温・目安（快晴〜ほぼ曇天）を表示
+- **サマリー表示**: 現在の雲量・気温・降水量、期間平均/合計、最大/最小（最高/最低）と時刻
+- **時間ごとの一覧表**: 雲量バー・気温・降水量・目安（快晴〜ほぼ曇天）を表示
 - **静的サイト**: ビルド不要、`index.html` を開くだけで動作
 
 ## 使い方
@@ -34,14 +34,16 @@ Open-Meteo の天気予報 API から雲量（cloud cover）と気温（2m）を
 ## データ取得元
 
 - [Open-Meteo Forecast API](https://open-meteo.com/en/docs)
-  - 使用パラメータ例: `hourly=cloud_cover,temperature_2m`, `timezone=auto`, `forecast_days=...`
+  - 使用パラメータ: `hourly=cloud_cover,temperature_2m,precipitation`, `timezone=auto`, `forecast_days=...`, `models=jma_msm`
+  - 気象モデルには気象庁 MSM（日本域）、`models=jma_msm` を指定しています（日本国内向け）
 - グラフ描画: [Chart.js](https://www.chartjs.org/)（CDN）
 
 ## ファイル構成
 
 ```text
 .
-├── index.html   # アプリ本体（HTML/CSS/JavaScript）
+├── index.html   # アプリ本体（HTML/JavaScript）
+├── style.css    # スタイル
 ├── favicon.svg  # ファビコン
 └── README.md    # このファイル
 ```
