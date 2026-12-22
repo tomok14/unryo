@@ -2,6 +2,8 @@
 
 Open-Meteo の天気予報 API から雲量（cloud cover）と気温（2m）を取得し、指定した地点の推移をグラフ表示するシンプルなWebページです。
 
+公開ウェブサイト: https://tomok14.github.io/unryo/
+
 ![favicon](favicon.svg)
 
 ## 特徴
