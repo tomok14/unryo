@@ -26,8 +26,8 @@
         </p>
         <h1><span class="icon" aria-hidden="true">☁️</span>雲量・気温グラフ</h1>
         <p class="lead">
-          Open-Meteo の天気予報 API（気象モデル: JMA MSM）から雲量（cloud
-          cover）・気温・降水量を取得し、時間ごとの推移をグラフで表示します。プリセットのほか、緯度・経度にラベルを付けて複数地点を登録できます。
+          Open-Meteo の天気予報 API から雲量（cloud
+          cover）・気温・降水量を取得し、時間ごとの推移をグラフで表示します。プリセットのほか、緯度・経度にラベルを付けて複数地点を登録できます（7日表示はJMA GSM、14日表示はモデル自動選択）。
         </p>
       </header>
 
@@ -1210,6 +1210,16 @@
           lastPlaceLabel = placeLabel;
           saveSettings();
 
+          // 7日表示: JMA GSM を明示指定 / 14日表示: モデル無指定（自動選択）
+          let modelParam = "&models=jma_msm";
+          let modelLabel = "JMA MSM";
+          if (days === 7) {
+            modelParam = "&models=jma_gsm";
+            modelLabel = "JMA GSM";
+          } else if (days === 14) {
+            modelParam = "";
+            modelLabel = "自動選択";
+          }
           const url =
             "https://api.open-meteo.com/v1/forecast" +
             "?latitude=" +
@@ -1220,7 +1230,7 @@
             "&timezone=auto" +
             "&forecast_days=" +
             encodeURIComponent(days) +
-            "&models=jma_msm";
+            modelParam;
           console.log("url=" + url);
 
           setLoading(true);
@@ -1289,14 +1299,24 @@
               (data.hourly_units && data.hourly_units.precipitation) || "mm";
             chartSub.textContent =
               placeText +
-              " の雲量・気温・降水量推移（モデル: JMA MSM / タイムゾーン: " +
+              " の雲量・気温・降水量推移（モデル: " +
+              modelLabel +
+              " / タイムゾーン: " +
               tz +
               " / 気温: " +
               tempUnit +
               " / 降水量: " +
               precipUnit +
               "）";
-            setStatus(placeText + " / " + days + "日分を表示中", "ok");
+            setStatus(
+              placeText +
+                " / " +
+                days +
+                "日分を表示中（モデル: " +
+                modelLabel +
+                "）",
+              "ok",
+            );
 
             const now = new Date();
             const hh = String(now.getHours()).padStart(2, "0");
