@@ -223,13 +223,16 @@
             >
           </div>
         </div>
-        <div class="chart-wrap">
-          <canvas
-            id="cloudChart"
-            aria-label="雲量・気温の折れ線と降水量の棒グラフ"
-            role="img"
-          ></canvas>
+        <div class="chart-wrap" id="chartWrap">
+          <div class="chart-scroll" id="chartScroll">
+            <canvas
+              id="cloudChart"
+              aria-label="雲量・気温の折れ線と降水量の棒グラフ"
+              role="img"
+            ></canvas>
+          </div>
         </div>
+        <p class="chart-scroll-hint" id="chartScrollHint" aria-hidden="true">横にスクロールして全期間を表示できます</p>
       </section>
 
       <section class="panel table-card" aria-label="時間ごとのデータ">
@@ -299,6 +302,9 @@
         const deleteBtn = document.getElementById("deleteBtn");
         const statusText = document.getElementById("statusText");
         const chartSub = document.getElementById("chartSub");
+        const chartWrap = document.getElementById("chartWrap");
+        const chartScroll = document.getElementById("chartScroll");
+        const chartScrollHint = document.getElementById("chartScrollHint");
         const tableBody = document.getElementById("tableBody");
         const tableHint = document.getElementById("tableHint");
         const updatedAtEl = document.getElementById("updatedAt");
@@ -324,6 +330,8 @@
         let chart = null;
         let lastPlaceLabel = "東京";
         let savedPlaces = [];
+        let lastChartPointCount = 0;
+        let lastChartData = null;
 
         const STORAGE_KEY = "cloud-cover-settings-v1";
         const PLACES_KEY = "cloud-cover-places-v1";
@@ -746,6 +754,7 @@
         };
 
         function buildChart(labels, values, temps, precip) {
+          lastChartData = { labels: labels, values: values, temps: temps, precip: precip };
           const ctx = document.getElementById("cloudChart").getContext("2d");
 
           // Build gradient
@@ -807,6 +816,16 @@
             ],
           };
 
+          const isMobile = window.matchMedia("(max-width: 640px)").matches;
+          const pointCount = labels.length;
+          lastChartPointCount = pointCount;
+          // On mobile, give each point enough width so labels and lines don't collapse.
+          const perPoint = pointCount > 72 ? 10 : 12;
+          const minWidth = isMobile ? Math.max(pointCount * perPoint, chartWrap.clientWidth || 0) : 0;
+          chartScroll.style.width = minWidth ? minWidth + "px" : "100%";
+          chartScroll.style.minWidth = minWidth ? minWidth + "px" : "100%";
+          chartScrollHint.classList.toggle("show", !!minWidth && minWidth > (chartWrap.clientWidth || 0) + 8);
+
           const config = {
             type: "line",
             data: data,
@@ -816,6 +835,9 @@
               interaction: {
                 mode: "index",
                 intersect: false,
+              },
+              layout: {
+                padding: { top: 6, right: 8, bottom: 0, left: 0 },
               },
               plugins: {
                 legend: { display: false },
@@ -862,10 +884,10 @@
                   },
                   ticks: {
                     color: "#6f8295",
-                    font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                    font: { size: isMobile ? 10 : 11, family: '"Noto Sans JP", sans-serif' },
                     maxRotation: 0,
                     autoSkip: true,
-                    maxTicksLimit: 12,
+                    maxTicksLimit: isMobile ? 8 : 12,
                     callback: function (value, index) {
                       return fmtAxisLabel(labels[index], index);
                     },
@@ -880,7 +902,7 @@
                   ticks: {
                     stepSize: 20,
                     color: "#5f97bf",
-                    font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                    font: { size: isMobile ? 10 : 11, family: '"Noto Sans JP", sans-serif' },
                     callback: function (v) {
                       return v + "%";
                     },
@@ -896,7 +918,7 @@
                   stack: "right-axes",
                   ticks: {
                     color: "#c97245",
-                    font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                    font: { size: isMobile ? 10 : 11, family: '"Noto Sans JP", sans-serif' },
                     callback: function (v) {
                       return v + "°C";
                     },
@@ -914,7 +936,7 @@
                   suggestedMax: Math.max(2, maxPrecip * 1.5),
                   ticks: {
                     color: "#3f8bc4",
-                    font: { size: 11, family: '"Noto Sans JP", sans-serif' },
+                    font: { size: isMobile ? 10 : 11, family: '"Noto Sans JP", sans-serif' },
                     callback: function (v) {
                       return v + "mm";
                     },
@@ -1350,6 +1372,16 @@
               fetchCloudData();
             }
           });
+        });
+
+        let resizeTimer = null;
+        window.addEventListener("resize", function () {
+          if (!lastChartData) return;
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(function () {
+            // Rebuild to recalculate mobile scroll width and tick density.
+            buildChart(lastChartData.labels, lastChartData.values, lastChartData.temps, lastChartData.precip);
+          }, 150);
         });
 
         // Initial load (restore saved places & settings first)
