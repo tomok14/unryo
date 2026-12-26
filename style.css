@@ -12,6 +12,7 @@
       --cloud-fill: rgba(127, 166, 199, 0.22);
       --temp: #d97a4a;
       --precip: #3f8bc4;
+      --wind: #3a9a88;
       --good: #4a9b7f;
       --warn: #d4a24a;
       --bad: #8a98a8;
@@ -222,7 +223,8 @@
       margin-bottom: 20px;
     }
     .stats.temp-stats,
-    .stats.precip-stats {
+    .stats.precip-stats,
+    .stats.wind-stats {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       margin-bottom: 20px;
     }
@@ -323,6 +325,14 @@
       background: rgba(63, 139, 196, 0.55);
       border: 1px solid var(--precip);
       border-radius: 2px;
+    }
+    .legend-swatch.wind {
+      background: transparent;
+      border: none;
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed var(--wind);
+      border-radius: 0;
     }
     .chart-wrap {
       position: relative;
@@ -437,6 +447,10 @@
       color: #2f7fba;
       font-weight: 700;
     }
+    .wind-cell {
+      color: #2f7f72;
+      font-weight: 700;
+    }
     .day-chip {
       display: inline-block;
       padding: 2px 8px;
@@ -475,7 +489,7 @@
     }
 
     @media (max-width: 900px) {
-      .stats, .stats.temp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats, .stats.temp-stats, .stats.precip-stats, .stats.wind-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .chart-wrap { height: 340px; }
     }
     @media (max-width: 640px) {
@@ -484,11 +498,11 @@
       .field, .field.grow, .field.small, .field.medium { flex: 1 1 100%; min-width: 0; }
       .actions { width: 100%; }
       .actions button { flex: 1; }
-      .stats, .stats.temp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .stats, .stats.temp-stats, .stats.precip-stats, .stats.wind-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .stat { padding: 14px; }
       .stat-value { font-size: 22px; }
       .chart-card { padding: 16px 14px 12px; }
-      .chart-wrap { height: 300px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+      .chart-wrap { height: 320px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
       .chart-scroll { height: 100%; min-width: 100%; }
       .chart-wrap canvas { min-width: 100%; }
       .chart-scroll-hint.show { display: block; }

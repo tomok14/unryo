@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>雲量・気温・降水量グラフ | Open-Meteo</title>
+    <title>雲量・気温・降水量・風速グラフ | Open-Meteo</title>
     <meta
       name="description"
-      content="Open-Meteoのデータを使って、指定した地点の雲量・気温・降水量を時間ごとにグラフ表示します。"
+      content="Open-Meteoのデータを使って、指定した地点の雲量・気温・降水量・風速を時間ごとにグラフ表示します。"
     />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,10 +24,10 @@
         <p class="eyebrow">
           <span class="dot" aria-hidden="true"></span>Open-Meteo Forecast
         </p>
-        <h1><span class="icon" aria-hidden="true">☁️</span>雲量・気温グラフ</h1>
+        <h1><span class="icon" aria-hidden="true">☁️</span>雲量・気温・風速グラフ</h1>
         <p class="lead">
           Open-Meteo の天気予報 API から雲量（cloud
-          cover）・気温・降水量を取得し、時間ごとの推移をグラフで表示します。プリセットのほか、緯度・経度にラベルを付けて複数地点を登録できます（7日表示はJMA GSM、14日表示はモデル自動選択）。
+          cover）・気温・降水量・風速（10m）を取得し、時間ごとの推移をグラフで表示します。プリセットのほか、緯度・経度にラベルを付けて複数地点を登録できます（7日表示はJMA GSM、14日表示はモデル自動選択）。
         </p>
       </header>
 
@@ -200,12 +200,36 @@
         </div>
       </section>
 
-      <section class="panel chart-card" aria-label="雲量・気温・降水量グラフ">
+      <section class="stats wind-stats" aria-label="風速の概要">
+        <div class="stat">
+          <span class="stat-label">現在の風速</span>
+          <div class="stat-value" id="statWindNow">
+            --<span class="unit">m/s</span>
+          </div>
+          <div class="stat-note" id="statWindNowNote">直近の時刻</div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">風速の期間平均</span>
+          <div class="stat-value" id="statWindAvg">
+            --<span class="unit">m/s</span>
+          </div>
+          <div class="stat-note">表示期間の平均</div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">風速 最大 / 最小</span>
+          <div class="stat-value" id="statWindRange">
+            --<span class="unit">m/s</span>
+          </div>
+          <div class="stat-note" id="statWindRangeNote">期間内の範囲</div>
+        </div>
+      </section>
+
+      <section class="panel chart-card" aria-label="雲量・気温・降水量・風速グラフ">
         <div class="chart-header">
           <div>
-            <h2 class="chart-title">時間ごとの雲量・気温・降水量推移</h2>
+            <h2 class="chart-title">時間ごとの雲量・気温・降水量・風速推移</h2>
             <p class="chart-sub" id="chartSub">
-              左軸: 雲量（0〜100%）、右軸: 気温（°C）/ 降水量（mm）
+              左軸: 雲量（0〜100%）/ 風速（m/s）、右軸: 気温（°C）/ 降水量（mm）
             </p>
           </div>
           <div class="legend-note">
@@ -221,13 +245,17 @@
               ><span class="legend-swatch precip" aria-hidden="true"></span>降水量
               (mm)</span
             >
+            <span class="legend-item"
+              ><span class="legend-swatch wind" aria-hidden="true"></span>風速
+              (m/s)</span
+            >
           </div>
         </div>
         <div class="chart-wrap" id="chartWrap">
           <div class="chart-scroll" id="chartScroll">
             <canvas
               id="cloudChart"
-              aria-label="雲量・気温の折れ線と降水量の棒グラフ"
+              aria-label="雲量・気温・風速の折れ線と降水量の棒グラフ"
               role="img"
             ></canvas>
           </div>
@@ -248,12 +276,13 @@
                 <th>雲量</th>
                 <th>気温</th>
                 <th>降水量</th>
+                <th>風速</th>
                 <th>目安</th>
               </tr>
             </thead>
             <tbody id="tableBody">
               <tr>
-                <td colspan="5" class="empty-note">データがまだありません。</td>
+                <td colspan="6" class="empty-note">データがまだありません。</td>
               </tr>
             </tbody>
           </table>
@@ -326,6 +355,12 @@
         const statPrecipTotal = document.getElementById("statPrecipTotal");
         const statPrecipMax = document.getElementById("statPrecipMax");
         const statPrecipMaxNote = document.getElementById("statPrecipMaxNote");
+
+        const statWindNow = document.getElementById("statWindNow");
+        const statWindNowNote = document.getElementById("statWindNowNote");
+        const statWindAvg = document.getElementById("statWindAvg");
+        const statWindRange = document.getElementById("statWindRange");
+        const statWindRangeNote = document.getElementById("statWindRangeNote");
 
         let chart = null;
         let lastPlaceLabel = "東京";
@@ -753,8 +788,8 @@
           },
         };
 
-        function buildChart(labels, values, temps, precip) {
-          lastChartData = { labels: labels, values: values, temps: temps, precip: precip };
+        function buildChart(labels, values, temps, precip, winds) {
+          lastChartData = { labels: labels, values: values, temps: temps, precip: precip, winds: winds };
           const ctx = document.getElementById("cloudChart").getContext("2d");
 
           // Build gradient
@@ -763,6 +798,9 @@
           gradient.addColorStop(1, "rgba(127, 166, 199, 0.02)");
 
           const maxPrecip = precip.reduce(function (m, v) {
+            return v !== null && v !== undefined && !isNaN(v) && v > m ? v : m;
+          }, 0);
+          const maxWind = winds.reduce(function (m, v) {
             return v !== null && v !== undefined && !isNaN(v) && v > m ? v : m;
           }, 0);
 
@@ -781,7 +819,7 @@
                 barPercentage: 0.75,
                 categoryPercentage: 0.9,
                 yAxisID: "y2",
-                order: 3,
+                order: 4,
               },
               {
                 label: "雲量 (%)",
@@ -797,6 +835,7 @@
                 tension: 0.35,
                 spanGaps: true,
                 yAxisID: "y",
+                order: 2,
               },
               {
                 label: "気温 (°C)",
@@ -812,6 +851,24 @@
                 tension: 0.35,
                 spanGaps: true,
                 yAxisID: "y1",
+                order: 1,
+              },
+              {
+                label: "風速 (m/s)",
+                data: winds,
+                borderColor: "#3a9a88",
+                backgroundColor: "rgba(58, 154, 136, 0.08)",
+                borderWidth: 1.8,
+                borderDash: [5, 4],
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                pointHitRadius: 10,
+                pointBackgroundColor: "#3a9a88",
+                fill: false,
+                tension: 0.3,
+                spanGaps: true,
+                yAxisID: "yWind",
+                order: 3,
               },
             ],
           };
@@ -859,6 +916,9 @@
                       }
                       if (item.dataset.yAxisID === "y2") {
                         return "降水量: " + v.toFixed(1) + "mm";
+                      }
+                      if (item.dataset.yAxisID === "yWind") {
+                        return "風速: " + v.toFixed(1) + "m/s";
                       }
                       const level = cloudLevel(v);
                       return "雲量: " + v + "%（" + level.label + "）";
@@ -946,6 +1006,24 @@
                   },
                   border: { color: "#c5dcec" },
                 },
+                yWind: {
+                  type: "linear",
+                  position: "right",
+                  stack: "wind-axis",
+                  min: 0,
+                  suggestedMax: Math.max(10, Math.ceil(maxWind * 1.2)),
+                  ticks: {
+                    color: "#3a9a88",
+                    font: { size: isMobile ? 10 : 11, family: '"Noto Sans JP", sans-serif' },
+                    callback: function (v) {
+                      return v + "m/s";
+                    },
+                  },
+                  grid: {
+                    drawOnChartArea: false,
+                  },
+                  border: { color: "#cde5df" },
+                },
               },
             },
             plugins: [dayBoundaryPlugin],
@@ -957,7 +1035,7 @@
           chart = new Chart(ctx, config);
         }
 
-        function renderStats(times, values, temps, precip) {
+        function renderStats(times, values, temps, precip, winds) {
           if (!values.length) {
             statNow.innerHTML = '--<span class="unit">%</span>';
             statAvg.innerHTML = '--<span class="unit">%</span>';
@@ -974,6 +1052,11 @@
             statPrecipMax.innerHTML = '--<span class="unit">mm</span>';
             statPrecipNowNote.textContent = "直近の時刻";
             statPrecipMaxNote.textContent = "期間内の最大";
+            statWindNow.innerHTML = '--<span class="unit">m/s</span>';
+            statWindAvg.innerHTML = '--<span class="unit">m/s</span>';
+            statWindRange.innerHTML = '--<span class="unit">m/s</span>';
+            statWindNowNote.textContent = "直近の時刻";
+            statWindRangeNote.textContent = "期間内の範囲";
             return;
           }
 
@@ -1033,9 +1116,11 @@
           const nowVal = values[nowIndex];
           const nowTemp = temps[nowIndex];
           const nowPrecip = precip[nowIndex];
+          const nowWind = winds[nowIndex];
           const sCloud = summarize(values);
           const sTemp = summarize(temps);
           const sPrecip = summarize(precip);
+          const sWind = summarize(winds);
           const timeStr = fmtDateTime(times[nowIndex]) + " 時点";
 
           function setStat(el, val) {
@@ -1122,12 +1207,39 @@
             statPrecipMax.innerHTML = '--<span class="unit">mm</span>';
             statPrecipMaxNote.textContent = "期間内の最大";
           }
+
+          function setWindStat(el, val) {
+            el.className = "stat-value";
+            el.innerHTML =
+              val === null || val === undefined || isNaN(val)
+                ? '--<span class="unit">m/s</span>'
+                : Number(val).toFixed(1) + '<span class="unit">m/s</span>';
+          }
+          setWindStat(statWindNow, nowWind);
+          statWindNowNote.textContent = timeStr;
+          if (sWind) {
+            setWindStat(statWindAvg, sWind.avg);
+            statWindRange.innerHTML =
+              sWind.max.toFixed(1) +
+              '<span class="unit">/</span>' +
+              sWind.min.toFixed(1) +
+              '<span class="unit">m/s</span>';
+            statWindRangeNote.textContent =
+              "最大 " +
+              fmtDateTime(times[sWind.maxIdx]) +
+              " / 最小 " +
+              fmtDateTime(times[sWind.minIdx]);
+          } else {
+            statWindAvg.innerHTML = '--<span class="unit">m/s</span>';
+            statWindRange.innerHTML = '--<span class="unit">m/s</span>';
+            statWindRangeNote.textContent = "期間内の範囲";
+          }
         }
 
-        function renderTable(times, values, temps, precip) {
+        function renderTable(times, values, temps, precip, winds) {
           if (!times.length) {
             tableBody.innerHTML =
-              '<tr><td colspan="5" class="empty-note">データがありません。</td></tr>';
+              '<tr><td colspan="6" class="empty-note">データがありません。</td></tr>';
             tableHint.textContent = "0件";
             return;
           }
@@ -1140,6 +1252,7 @@
             const v = values[i];
             const t = temps[i];
             const p = precip[i];
+            const w = winds[i];
             const d = new Date(iso);
             const dayKey = isNaN(d.getTime())
               ? iso
@@ -1197,6 +1310,14 @@
                 : Number(p).toFixed(1)) +
               "mm" +
               "</td>" +
+              '<td class="num ' +
+              (w === null || w === undefined || isNaN(w) ? "" : "wind-cell") +
+              '">' +
+              (w === null || w === undefined || isNaN(w)
+                ? "--"
+                : Number(w).toFixed(1)) +
+              "m/s" +
+              "</td>" +
               "<td>" +
               escapeHtml(level.label) +
               "</td>" +
@@ -1248,7 +1369,8 @@
             encodeURIComponent(lat) +
             "&longitude=" +
             encodeURIComponent(lon) +
-            "&hourly=cloud_cover,temperature_2m,precipitation" +
+            "&hourly=cloud_cover,temperature_2m,precipitation,wind_speed_10m" +
+            "&wind_speed_unit=ms" +
             "&timezone=auto" +
             "&forecast_days=" +
             encodeURIComponent(days) +
@@ -1302,10 +1424,17 @@
               const v = rawPrecip[i];
               return v === null || v === undefined ? null : Number(v);
             });
+            const rawWinds = Array.isArray(data.hourly.wind_speed_10m)
+              ? data.hourly.wind_speed_10m
+              : [];
+            const winds = times.map((_, i) => {
+              const v = rawWinds[i];
+              return v === null || v === undefined ? null : Number(v);
+            });
 
-            buildChart(times, values, temps, precip);
-            renderStats(times, values, temps, precip);
-            renderTable(times, values, temps, precip);
+            buildChart(times, values, temps, precip, winds);
+            renderStats(times, values, temps, precip, winds);
+            renderTable(times, values, temps, precip, winds);
 
             const tz = data.timezone || "local";
             const tempUnit =
@@ -1319,9 +1448,11 @@
               "）";
             const precipUnit =
               (data.hourly_units && data.hourly_units.precipitation) || "mm";
+            const windUnit =
+              (data.hourly_units && data.hourly_units.wind_speed_10m) || "m/s";
             chartSub.textContent =
               placeText +
-              " の雲量・気温・降水量推移（モデル: " +
+              " の雲量・気温・降水量・風速推移（モデル: " +
               modelLabel +
               " / タイムゾーン: " +
               tz +
@@ -1329,6 +1460,8 @@
               tempUnit +
               " / 降水量: " +
               precipUnit +
+              " / 風速: " +
+              windUnit +
               "）";
             setStatus(
               placeText +
@@ -1380,7 +1513,7 @@
           clearTimeout(resizeTimer);
           resizeTimer = setTimeout(function () {
             // Rebuild to recalculate mobile scroll width and tick density.
-            buildChart(lastChartData.labels, lastChartData.values, lastChartData.temps, lastChartData.precip);
+            buildChart(lastChartData.labels, lastChartData.values, lastChartData.temps, lastChartData.precip, lastChartData.winds);
           }, 150);
         });
 
